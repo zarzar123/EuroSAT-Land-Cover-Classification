@@ -1,0 +1,3 @@
+
+=== ResNet-18 Training Started ===
+Epoch 01/20 | Train Loss: 0.3557 | Train Acc: 0.8890 | Val Loss: 0.1433 | Val Acc: 0.9493

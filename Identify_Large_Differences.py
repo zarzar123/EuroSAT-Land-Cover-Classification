@@ -32,19 +32,19 @@ for metric in metrics:
         ascending=False
     )
 
-    print("\nLargest improvements:")
+    print("\nThe largest improvements:")
     print(
         ranked.head(5).round(2).to_string(index=False)
     )
 
-    print("\nLargest declines or smallest improvements:")
+    print("\nThe largest declines or smallest improvements:")
     print(
         ranked.tail(5).round(2).to_string(index=False)
     )
 
 
 print("\n" + "=" * 65)
-print("CLASSES WHERE SMALL CNN OUTPERFORMS RESNET-18")
+print("Classes where small CNN outperforms ResNet-18")
 print("=" * 65)
 
 for metric in metrics:
@@ -66,7 +66,7 @@ for metric in metrics:
 
 
 print("\n" + "=" * 65)
-print("LOWEST RESNET-18 F1-SCORES")
+print("Lowest ResNet-18 F1-scores")
 print("=" * 65)
 
 print(

@@ -1,0 +1,41 @@
+{
+  "os":  "macOS-15.6.1-arm64-arm-64bit",
+  "python":  "CPython 3.12.11",
+  "startedAt":  "2026-12-29T05:41:29.970384Z",
+  "program":  "/Users/zarrintasneem/Desktop/test_Project/EuroSAT-Land-Cover-Classification/EUROSAT_Data_Split.py",
+  "codePath":  "EUROSAT_Data_Split.py",
+  "codePathLocal":  "EUROSAT_Data_Split.py",
+  "git":  {
+    "remote":  "https://github.com/zarzar123/EuroSAT-Land-Cover-Classification.git",
+    "commit":  "c2696d277d809836c0f9b1470f9d54c25038a45f"
+  },
+  "email":  "zarrin.tasneem@gmail.com",
+  "root":  "/Users/zarrintasneem/Desktop/test_Project/EuroSAT-Land-Cover-Classification",
+  "host":  "Zarrins-MacBook-Pro-2.local",
+  "executable":  "/opt/homebrew/Caskroom/miniforge/base/bin/python",
+  "cpu_count":  8,
+  "cpu_count_logical":  8,
+  "disk":  {
+    "/":  {
+      "total":  "994662584320",
+      "used":  "850322153472"
+    }
+  },
+  "memory":  {
+    "total":  "17179869184"
+  },
+  "cpu":  {
+    "model":  "Apple M2"
+  },
+  "apple":  {
+    "name":  "Apple M2",
+    "ecpuCores":  4,
+    "pcpuCores":  4,
+    "gpuCores":  10,
+    "memoryGb":  16,
+    "swapTotalBytes":  "17179869184",
+    "ramTotalBytes":  "17179869184",
+    "macModel":  "Mac14,7"
+  },
+  "writerId":  "01a2c051-66f6-72c3-9b57-ea5da4ee018b"
+}

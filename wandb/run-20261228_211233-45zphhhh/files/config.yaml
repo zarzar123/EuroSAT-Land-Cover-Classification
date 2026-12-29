@@ -1,0 +1,67 @@
+_wandb:
+    value:
+        cli_version: 0.31.0
+        e:
+            01a2c036-e91d-78e5-b2a4-5cc61d13fe72:
+                apple:
+                    ecpuCores: 4
+                    gpuCores: 10
+                    macModel: Mac14,7
+                    memoryGb: 16
+                    name: Apple M2
+                    pcpuCores: 4
+                    ramTotalBytes: "17179869184"
+                    swapTotalBytes: "15032385536"
+                codePath: EUROSAT_Small_CNN.py
+                codePathLocal: EUROSAT_Small_CNN.py
+                cpu:
+                    model: Apple M2
+                cpu_count: 8
+                cpu_count_logical: 8
+                disk:
+                    /:
+                        total: "994662584320"
+                        used: "848138706944"
+                email: zarrin.tasneem@gmail.com
+                executable: /opt/homebrew/Caskroom/miniforge/base/bin/python
+                git:
+                    commit: c2696d277d809836c0f9b1470f9d54c25038a45f
+                    remote: https://github.com/zarzar123/EuroSAT-Land-Cover-Classification.git
+                host: Zarrins-MacBook-Pro-2.local
+                memory:
+                    total: "17179869184"
+                os: macOS-15.6.1-arm64-arm-64bit
+                program: /Users/zarrintasneem/Desktop/test_Project/EuroSAT-Land-Cover-Classification/EUROSAT_Small_CNN.py
+                python: CPython 3.12.11
+                root: /Users/zarrintasneem/Desktop/test_Project/EuroSAT-Land-Cover-Classification
+                startedAt: "2026-12-29T05:12:33.817699Z"
+                writerId: 01a2c036-e91d-78e5-b2a4-5cc61d13fe72
+        m: []
+        python_version: 3.12.11
+        t:
+            "1":
+                - 1
+                - 41
+            "2":
+                - 1
+                - 41
+            "3":
+                - 2
+                - 13
+                - 16
+            "4": 3.12.11
+            "5": 0.31.0
+            "12": 0.31.0
+            "13": darwin-arm64
+architecture:
+    value: proposed SmallCNN
+batch_size:
+    value: 32
+device:
+    value: mps
+epochs:
+    value: 20
+lr:
+    value: 0.001
+seed:
+    value: 42

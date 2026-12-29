@@ -1,0 +1,103 @@
+_wandb:
+    value:
+        cli_version: 0.31.0
+        e:
+            01a2c051-66f6-72c3-9b57-ea5da4ee018b:
+                apple:
+                    ecpuCores: 4
+                    gpuCores: 10
+                    macModel: Mac14,7
+                    memoryGb: 16
+                    name: Apple M2
+                    pcpuCores: 4
+                    ramTotalBytes: "17179869184"
+                    swapTotalBytes: "17179869184"
+                codePath: EUROSAT_Data_Split.py
+                codePathLocal: EUROSAT_Data_Split.py
+                cpu:
+                    model: Apple M2
+                cpu_count: 8
+                cpu_count_logical: 8
+                disk:
+                    /:
+                        total: "994662584320"
+                        used: "850322153472"
+                email: zarrin.tasneem@gmail.com
+                executable: /opt/homebrew/Caskroom/miniforge/base/bin/python
+                git:
+                    commit: c2696d277d809836c0f9b1470f9d54c25038a45f
+                    remote: https://github.com/zarzar123/EuroSAT-Land-Cover-Classification.git
+                host: Zarrins-MacBook-Pro-2.local
+                memory:
+                    total: "17179869184"
+                os: macOS-15.6.1-arm64-arm-64bit
+                program: /Users/zarrintasneem/Desktop/test_Project/EuroSAT-Land-Cover-Classification/EUROSAT_Data_Split.py
+                python: CPython 3.12.11
+                root: /Users/zarrintasneem/Desktop/test_Project/EuroSAT-Land-Cover-Classification
+                startedAt: "2026-12-29T05:41:29.970384Z"
+                writerId: 01a2c051-66f6-72c3-9b57-ea5da4ee018b
+        m: []
+        python_version: 3.12.11
+        t:
+            "1":
+                - 1
+                - 41
+            "2":
+                - 1
+                - 41
+            "3":
+                - 2
+                - 13
+                - 16
+                - 62
+                - 78
+            "4": 3.12.11
+            "5": 0.31.0
+            "12": 0.31.0
+            "13": darwin-arm64
+batch_size:
+    value: 32
+data_augmentation:
+    value: false
+dataset:
+    value: EuroSAT RGB
+device:
+    value: mps
+image_channels:
+    value: 3
+image_height:
+    value: 64
+image_width:
+    value: 64
+normalization:
+    value: ImageNet
+normalization_mean:
+    value:
+        - 0.485
+        - 0.456
+        - 0.406
+normalization_std:
+    value:
+        - 0.229
+        - 0.224
+        - 0.225
+num_classes:
+    value: 10
+pytorch_version:
+    value: 2.9.1
+source:
+    value: Sentinel-2
+spatial_resolution_m:
+    value: 10
+split_ratio:
+    value: 60/20/20
+split_source:
+    value: TorchGeo
+testing_samples:
+    value: 5400
+total_images:
+    value: 27000
+training_samples:
+    value: 16200
+validation_samples:
+    value: 5400

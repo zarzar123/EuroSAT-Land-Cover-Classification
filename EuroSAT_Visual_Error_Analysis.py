@@ -1,16 +1,12 @@
-"""Evaluate saved EuroSAT models and inspect class-specific errors.
-
-This script:
-1. Validates the original EuroSAT train/validation/test splits.
-2. Loads the saved Small CNN and ResNet-18 checkpoints.
-3. Evaluates both models on the same 5,400 test images.
-4. Records predictions, confidence scores, and correctness.
-5. Exports class metrics, confusion matrices, and error counts.
-6. Generates seven visual error-analysis figures.
-7. Reports progress, timing, and inference throughput.
-
-No retraining occurs. Existing checkpoints are never modified.
-"""
+# Evaluate the EuroSAT models and inspect the class specific errors.
+# This script:
+# 1. Validates the original EuroSAT train/development/test splits.
+# 2. Loads the saved Small CNN and ResNet-18 checkpoints.
+# 3. Evaluates both models on the same 5,400 test images.
+# 4. Records predictions, confidence scores, and correctness.
+# 5. Exports class metrics, confusion matrices, and error counts.
+# 6. Generates seven visual error analysis figures.
+# 7. Reports progress, timing, and inference throughput.
 
 from pathlib import Path
 import math
@@ -40,7 +36,7 @@ except ImportError:
         )
         return iterable
 
-# CONFIGURATION
+# Model Configuration
 
 PROJECT_DIR = Path(
     "/Users/zarrintasneem/Documents/ESS5480_Project"
@@ -58,8 +54,7 @@ OUTPUT_DIR = (
 
 BATCH_SIZE = 64
 
-# Start with 0 on macOS to avoid multiprocessing startup issues.
-# Benchmark 2 later if image loading proves to be the bottleneck.
+# The number of workers starts with 0 on Mac to avoid issues with multiprocessing startup
 NUM_WORKERS = 0
 
 MAX_IMAGES_PER_FIGURE = 12
@@ -69,15 +64,12 @@ EXPECTED_DATASET_SIZE = 27000
 EXPECTED_TEST_SIZE = 5400
 NUM_CLASSES = 10
 
-# Set to a smaller number (e.g., 10) for a quick speed test.
-# Leave as None for the complete scientific evaluation.
+# Set benchmark batches to None for the complete scientific evaluation.
 MAX_BENCHMARK_BATCHES = None
 
-# Normalization must match the original model training.
+# Normalization should match the original model training.
 NORMALIZE_MEAN = [0.485, 0.456, 0.406]
 NORMALIZE_STD = [0.229, 0.224, 0.225]
-
-# DEVICE SELECTION
 
 if torch.backends.mps.is_available():
     device = torch.device("mps")
@@ -117,7 +109,7 @@ if device.type == "cpu":
 
 overall_start = time.perf_counter()
 
-# VALIDATE PROJECT FILES
+# The project files are validated
 
 print("\n[1/8] Checking project files...", flush=True)
 
@@ -142,10 +134,10 @@ OUTPUT_DIR.mkdir(
 
 print("Project files found.", flush=True)
 
-# DEFINE SMALL CNN
+# Define the small CNN architecture
 
 class SmallCNN(nn.Module):
-    """Architecture matching the original Small CNN script."""
+    """Architecture matches the original Small CNN."""
 
     def __init__(self, num_classes=10):
         super().__init__()
@@ -184,9 +176,9 @@ class SmallCNN(nn.Module):
         x = self.features(x)
         return self.classifier(x)
 
-# LOAD AND VALIDATE DATASET
+# Load and validate the EuroSAT dataset
 
-print("\n[2/8] Loading EuroSAT dataset...", flush=True)
+print("\n[2/8] Loading the dataset...", flush=True)
 
 dataset_start = time.perf_counter()
 
@@ -221,7 +213,7 @@ if len(class_names) != NUM_CLASSES:
     )
 
 
-# Match split filenames to ImageFolder indices.
+# Match the split filenames to the ImageFolder indices.
 lookup = {}
 
 for index, (path, label) in enumerate(dataset.samples):
@@ -230,38 +222,53 @@ for index, (path, label) in enumerate(dataset.samples):
 
     if filename in lookup:
         raise ValueError(
-            f"Duplicate dataset filename: {filename}"
+            f"Duplicate the dataset filename: {filename}"
         )
 
     lookup[filename] = index
 
 
 def load_split(name):
-    """Load filenames from an existing split file."""
+    """Load the filenames from an existing split file."""
 
+    # Use "val" consistently, with backward compatibility for projects
+    # that saved the same validation partition under the name "dev".
     path = SPLIT_DIR / f"eurosat-{name}.txt"
+    legacy_path = SPLIT_DIR / "eurosat-dev.txt" if name == "val" else None
 
     if not path.is_file():
-        raise FileNotFoundError(
-            f"Missing split file: {path}"
-        )
+        if legacy_path is not None and legacy_path.is_file():
+            print(f"Using existing validation split: {legacy_path.name}", flush=True)
+            path = legacy_path
+        else:
+            alternatives = f" (or {legacy_path})" if legacy_path is not None else ""
+            raise FileNotFoundError(f"Missing split file: {path}{alternatives}")
 
-    with path.open(
-        encoding="utf-8"
-    ) as handle:
+    def read_names(split_path):
+        with split_path.open(encoding="utf-8") as handle:
+            names = [
+                Path(line.strip()).name
+                for line in handle
+                if line.strip()
+            ]
 
-        names = [
-            Path(line.strip()).name
-            for line in handle
-            if line.strip()
-        ]
+        if len(names) != len(set(names)):
+            raise ValueError(f"Duplicate filenames in {split_path}")
 
-    if len(names) != len(set(names)):
-        raise ValueError(
-            f"Duplicate filenames in {path}"
-        )
+        return set(names)
 
-    return set(names)
+    names = read_names(path)
+
+    # If both aliases exist, ensure they refer to the same partition.
+    # Do not silently select a different validation set.
+    if legacy_path is not None and legacy_path.is_file() and legacy_path != path:
+        if names != read_names(legacy_path):
+            raise ValueError(
+                "eurosat-val.txt and eurosat-dev.txt contain different filenames. "
+                "Keep the validation split used for the original training."
+            )
+
+    return names
 
 
 splits = {
@@ -288,7 +295,7 @@ if all_split_names != set(lookup):
     extra = all_split_names - set(lookup)
 
     raise ValueError(
-        "Split filenames do not match the dataset. "
+        "The filenames that were split do not match the dataset. "
         f"Missing: {len(missing)}, Extra: {len(extra)}"
     )
 
@@ -357,15 +364,15 @@ print(
     flush=True,
 )
 
-# RESTORE SAVED MODELS
+# Restore the saved model checkpoints
 
-print("\n[3/8] Loading saved checkpoints...", flush=True)
+print("\n[3/8] Loading the saved checkpoints...", flush=True)
 
 model_start = time.perf_counter()
 
 
 def restore_weights(model, checkpoint):
-    """Safely load a saved state dictionary."""
+    """Load a saved state dictionary"""
 
     if not checkpoint.is_file():
         raise FileNotFoundError(
@@ -381,8 +388,6 @@ def restore_weights(model, checkpoint):
 
     except TypeError as exc:
         raise RuntimeError(
-            "Your PyTorch installation does not support "
-            "weights_only=True. Please upgrade PyTorch."
         ) from exc
 
     model.load_state_dict(
@@ -401,8 +406,8 @@ small = restore_weights(
     MODEL_DIR / "small_cnn_best.pth",
 )
 
-# weights=None avoids downloading pretrained weights.
-# The trained checkpoint supplies the model weights.
+# weights = None avoids downloading the pretrained weights.
+# The trained checkpoint provides the weights for the model.
 resnet = models.resnet18(weights=None)
 
 resnet.fc = nn.Linear(
@@ -428,9 +433,9 @@ print(
 print("Small CNN: ready", flush=True)
 print("ResNet-18: ready", flush=True)
 
-# RUN INFERENCE ON BOTH MODELS
+# Run the inference on both models
 
-print("\n[4/8] Evaluating models...", flush=True)
+print("\n[4/8] Evaluating the models...", flush=True)
 
 print(
     "Both networks will evaluate the same test images.",
@@ -446,8 +451,6 @@ resnet_predictions = []
 small_confidences = []
 resnet_confidences = []
 
-# Measure approximately how much time is spent loading
-# batches versus performing inference and CPU transfers.
 data_loading_seconds = 0.0
 model_processing_seconds = 0.0
 
@@ -482,16 +485,15 @@ with torch.inference_mode():
 
         batch_start = time.perf_counter()
 
-        # Transfer the current batch to the selected device.
         images = images.to(device)
 
-        # Small CNN inference.
+        # The small CNN inference
         small_logits = small(images)
 
-        # ResNet-18 inference.
+        # The ResNet-18 Inference
         resnet_logits = resnet(images)
 
-        # Convert logits into confidence scores.
+        # Convert raw output scores into confidence scores.
         small_probs = torch.softmax(
             small_logits,
             dim=1,
@@ -506,7 +508,7 @@ with torch.inference_mode():
         s_conf, s_pred = small_probs.max(dim=1)
         r_conf, r_pred = resnet_probs.max(dim=1)
 
-        # Combine values to reduce separate GPU/CPU transfers.
+        # Combine values to decrease separate GPU/CPU transfers.
         small_results = torch.stack(
             (s_pred.float(), s_conf),
             dim=1,
@@ -560,7 +562,7 @@ inference_time = (
     time.perf_counter() - inference_start
 )
 
-# CONVERT AND VALIDATE PREDICTIONS
+# Convert and validate predictions
 
 truth = np.asarray(
     true_labels,
@@ -580,7 +582,7 @@ rp = np.asarray(
 
 if MAX_BENCHMARK_BATCHES is not None:
 
-    print("\nBENCHMARK MODE COMPLETED", flush=True)
+    print("\nBenchmark mode completed", flush=True)
 
     print(
         f"Processed images: {len(truth)}",
@@ -611,8 +613,6 @@ if MAX_BENCHMARK_BATCHES is not None:
         )
 
     print(
-        "Benchmark mode does not generate final metrics "
-        "or overwrite analysis outputs.",
         flush=True,
     )
 
@@ -648,7 +648,7 @@ print(
 )
 
 print(
-    f"Image-loading/wait time: "
+    f"Image loading/wait time: "
     f"{data_loading_seconds:.2f} seconds",
     flush=True,
 )
@@ -664,10 +664,10 @@ print(
     flush=True,
 )
 
-# SAVE IMAGE-LEVEL PREDICTIONS
+# Save image level predictions
 
 print(
-    "\n[5/8] Saving image-level predictions...",
+    "\n[5/8] Saving image level predictions...",
     flush=True,
 )
 
@@ -686,49 +686,49 @@ rows = pd.DataFrame({
 
     "filepath": paths,
 
-    "true_class": [
+    "true class": [
         class_names[index]
         for index in truth
     ],
 
-    "small_cnn_prediction": [
+    "small cnn prediction": [
         class_names[index]
         for index in sp
     ],
 
-    "resnet18_prediction": [
+    "resnet18 prediction": [
         class_names[index]
         for index in rp
     ],
 
-    "small_cnn_confidence": small_confidences,
+    "small cnn confidence": small_confidences,
 
-    "resnet18_confidence": resnet_confidences,
+    "resnet18 confidence": resnet_confidences,
 
-    "small_cnn_correct": sp == truth,
+    "small cnn correct": sp == truth,
 
-    "resnet18_correct": rp == truth,
+    "resnet18 correct": rp == truth,
 })
 
 
-rows["both_wrong"] = (
-    (~rows["small_cnn_correct"])
-    & (~rows["resnet18_correct"])
+rows["both wrong"] = (
+    (~rows["small cnn correct"])
+    & (~rows["resnet18 correct"])
 )
 
-rows["small_wrong_resnet_correct"] = (
-    (~rows["small_cnn_correct"])
-    & rows["resnet18_correct"]
+rows["small wrong resnet correct"] = (
+    (~rows["small cnn correct"])
+    & rows["resnet18 correct"]
 )
 
-rows["small_correct_resnet_wrong"] = (
-    rows["small_cnn_correct"]
-    & (~rows["resnet18_correct"])
+rows["small correct resnet wrong"] = (
+    rows["small cnn correct"]
+    & (~rows["resnet18 correct"])
 )
 
 
 prediction_file = (
-    OUTPUT_DIR / "eurosat_prediction_analysis.csv"
+    OUTPUT_DIR / "eurosat prediction analysis.csv"
 )
 
 rows.to_csv(
@@ -741,10 +741,10 @@ print(
     flush=True,
 )
 
-# CLASS METRICS AND CONFUSION MATRICES
+# Outputs the class metrics and confusion matrices
 
 print(
-    "\n[6/8] Calculating classification metrics...",
+    "\n[6/8] Calculating the classification metrics...",
     flush=True,
 )
 
@@ -796,7 +796,7 @@ for name, prefix, pred in (
     )
 
 
-    # Record all nonzero off-diagonal confusion pairs.
+    # Records all nonzero off diagonal confusion pairs.
     for true_i in range(NUM_CLASSES):
 
         for pred_i in range(NUM_CLASSES):
@@ -850,10 +850,10 @@ confusion_pairs.to_csv(
     index=False,
 )
 
-# CLASS NAME MATCHING
+# Matching the class names
 
 def find_class(fragment):
-    """Find the exact EuroSAT class after normalization."""
+    """Finding the exact EuroSAT class after normalization."""
 
     normalized_fragment = (
         fragment
@@ -884,7 +884,7 @@ def find_class(fragment):
 
     return matches[0]
 
-# IMAGE GRID FUNCTION
+# The function for the image grid
 
 def image_grid(
     selection,
@@ -892,7 +892,7 @@ def image_grid(
     title,
     max_images=MAX_IMAGES_PER_FIGURE,
 ):
-    """Save original RGB images with both models' predictions."""
+    """Save the original RGB images with both the models' predictions."""
 
     selection = selection.head(
         max_images
@@ -945,13 +945,13 @@ def image_grid(
 
         ax.set_title(
 
-            f"True: {row['true_class']}\n"
+            f"True: {row['true class']}\n"
 
-            f"Small: {row['small_cnn_prediction']} "
-            f"({row['small_cnn_confidence']:.2f})\n"
+            f"Small: {row['small cnn prediction']} "
+            f"({row['small cnn confidence']:.2f})\n"
 
-            f"ResNet: {row['resnet18_prediction']} "
-            f"({row['resnet18_confidence']:.2f})",
+            f"ResNet: {row['resnet18 prediction']} "
+            f"({row['resnet18 confidence']:.2f})",
 
             fontsize=8,
         )
@@ -983,10 +983,10 @@ def image_grid(
         flush=True,
     )
 
-# VISUALIZE SPECIFIC CONFUSION PAIRS
+# Visualizing the specific confusion pairs
 
 print(
-    "\n[7/8] Generating class-specific error figures...",
+    "\n[7/8] Generating the class specific error figures...",
     flush=True,
 )
 
@@ -1023,18 +1023,18 @@ for true_fragment, predicted_fragment in target_confusions:
 
         (
             "small_cnn",
-            "small_cnn_prediction",
+            "small cnn prediction",
         ),
 
         (
             "resnet18",
-            "resnet18_prediction",
+            "resnet18 prediction",
         ),
 
     ):
 
         chosen = rows[
-            (rows["true_class"] == actual)
+            (rows["true class"] == actual)
             & (rows[column] == predicted)
         ]
 
@@ -1052,21 +1052,21 @@ for true_fragment, predicted_fragment in target_confusions:
             f"{model_name}: {actual} → {predicted}",
         )
 
-# VISUALIZE MODEL DISAGREEMENTS
+# Visualize the model disagreements
 
 print(
-    "\nGenerating model disagreement figures...",
+    "\nGenerating the model disagreement figures...",
     flush=True,
 )
 
 
 comparison_flags = (
 
-    "both_wrong",
+    "both wrong",
 
-    "small_wrong_resnet_correct",
+    "small wrong resnet correct",
 
-    "small_correct_resnet_wrong",
+    "small correct resnet wrong",
 
 )
 
@@ -1096,7 +1096,7 @@ print(
 # FINAL COMPARISON SUMMARY
 
 print(
-    "\n[8/8] Final evaluation summary...",
+    "\n[8/8] Final evaluation summary",
     flush=True,
 )
 
@@ -1113,7 +1113,7 @@ resnet_accuracy = float(
 print("\n" + "=" * 70, flush=True)
 
 print(
-    "EUROSAT FINAL TEST RESULTS",
+    "EUROSAT Final Results",
     flush=True,
 )
 
@@ -1137,7 +1137,7 @@ print(
 )
 
 
-print("\nError comparison:", flush=True)
+print("\nError comparisons:", flush=True)
 
 for flag in comparison_flags:
 
@@ -1166,7 +1166,7 @@ print(
     flush=True,
 )
 
-# SAVE PERFORMANCE REPORT
+# Saving the performance report
 
 overall_time = (
     time.perf_counter() - overall_start
@@ -1220,7 +1220,7 @@ print(
 )
 
 print(
-    "PERFORMANCE REPORT",
+    "Performance Report",
     flush=True,
 )
 
@@ -1266,7 +1266,7 @@ print(
 
 
 print(
-    "\nAll evaluation outputs saved to:",
+    "\nAll evaluation outputs are saved to:",
     flush=True,
 )
 
@@ -1276,13 +1276,11 @@ print(
 )
 
 print(
-    "\nNOTE: Softmax confidence scores are not "
-    "necessarily calibrated probabilities of correctness.",
+    "\nNote: The softmax confidence scores are not calibrated probabilities of correctness.",
     flush=True,
 )
 
 print(
-    "\nEvaluation complete. No models were retrained "
-    "or modified.",
+    "\nEvaluation is complete.",
     flush=True,
 )

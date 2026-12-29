@@ -1,8 +1,8 @@
 # ESS 5420 - Deep Learning for Earth and Space
-# Project: EuroSAT Land-Cover Classification
-# Model 2: ImageNet-Pretrained ResNet-18
+# Project: EuroSAT Land Cover Classification
+# Model 2: ImageNet Pretrained ResNet-18
 
-# Import libraries
+# Import the required libraries
 
 import random
 import csv
@@ -20,7 +20,7 @@ from torch.utils.data import DataLoader, Subset
 import matplotlib.pyplot as plt
 import wandb
 
-# Configure random seed and GPU
+# Configure the random seed and GPU
 
 SEED = 42
 
@@ -38,7 +38,7 @@ else:
 print("PyTorch version:", torch.__version__)
 print("Using device:", device)
 
-# Define directories
+# Define the required directories
 
 PROJECT_DIR = Path(
     "/Users/zarrintasneem/Documents/ESS5480_Project"
@@ -52,9 +52,8 @@ RESULTS_DIR = PROJECT_DIR / "results"
 MODEL_DIR.mkdir(parents=True, exist_ok=True)
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
-# Image preprocessing
-
-# Same preprocessing as the small CNN.
+# Image preprocessing will be performed
+# It will be the same preprocessing as the small CNN.
 # Original image dimensions: 64 x 64 x 13
 
 transform = transforms.Compose([
@@ -66,7 +65,7 @@ transform = transforms.Compose([
     )
 ])
 
-# Load EuroSAT RGB dataset
+# Load the EuroSAT RGB dataset
 
 dataset = datasets.ImageFolder(
     root=DATA_DIR,
@@ -80,7 +79,7 @@ print("Number of classes:", len(dataset.classes))
 assert len(dataset) == 27000
 assert len(dataset.classes) == 10
 
-# Load predefined TorchGeo splits by Helber et al., 2017
+# Load the predefined TorchGeo splits by Helber et al., 2017
 
 def read_split_filenames(split_name):
 
@@ -112,7 +111,7 @@ train_files = read_split_filenames("train")
 val_files = read_split_filenames("val")
 test_files = read_split_filenames("test")
 
-# Match filenames and verify partitions
+# Match the filenames and confirm the partitions
 
 image_lookup = {
     Path(path).name: index
@@ -154,7 +153,7 @@ print("Training:", len(train_indices))
 print("Validation:", len(val_indices))
 print("Testing:", len(test_indices))
 
-# Create DataLoaders
+# Create the DataLoaders for training, development, and testing
 
 train_dataset = Subset(dataset, train_indices)
 val_dataset = Subset(dataset, val_indices)
@@ -180,7 +179,7 @@ val_loader = DataLoader(
     num_workers=0
 )
 
-# Reserved for final evaluation.
+# This is reserved for the final evaluation.
 test_loader = DataLoader(
     test_dataset,
     batch_size=BATCH_SIZE,
@@ -192,14 +191,13 @@ print("\n=== DataLoaders ===")
 print("Training batches:", len(train_loader))
 print("Validation batches:", len(val_loader))
 
-# Load pretrained ResNet-18
+# Load the pretrained ResNet-18
 
 weights = ResNet18_Weights.IMAGENET1K_V1
 
 model = models.resnet18(weights=weights)
 
-# Replace original 1000-class classification layer
-# with a 10-class layer for EuroSAT.
+# Replace original 1000 class classification layer with a 10 class layer for EuroSAT.
 
 num_features = model.fc.in_features
 
@@ -208,7 +206,7 @@ model.fc = nn.Linear(
     10
 )
 
-# Fine-tune all layers.
+# Fine tune all of the layers.
 for parameter in model.parameters():
     parameter.requires_grad = True
 
@@ -226,7 +224,7 @@ print("Output classes: 10")
 print("Trainable parameters:", num_parameters)
 print("Model device:", next(model.parameters()).device)
 
-# Training configuration
+# Training configurations
 
 EPOCHS = 20
 LEARNING_RATE = 0.0001
@@ -247,7 +245,7 @@ print("Loss: CrossEntropyLoss")
 print("Fine-tuning: All layers")
 print("Augmentation: None")
 
-# Authenticated once beforehand using `wandb login` in the terminal
+# Authenticate using the `wandb login` in the terminal
 # Use the same project as the Small CNN, but a separate run.
 wandb_run = wandb.init(
     project="EuroSAT-CNN-Classification",
@@ -274,7 +272,7 @@ wandb_run = wandb.init(
     },
 )
 
-# Training function
+# The training function
 
 def train_one_epoch(model, loader):
 
@@ -314,7 +312,7 @@ def train_one_epoch(model, loader):
         total_correct / total_samples
     )
 
-# Validation function
+# The validation function
 
 def validate(model, loader):
 
@@ -351,7 +349,8 @@ def validate(model, loader):
         total_correct / total_samples
     )
 
-# Fine-tune ResNet-18
+# Fine tune ResNet-18
+# The fine tuning loop for ResNet-18
 
 history = []
 
@@ -390,8 +389,7 @@ for epoch in range(1, EPOCHS + 1):
         "validation/accuracy": val_acc,
     }, step=epoch)
 
-    # Same checkpoint selection criterion
-    # used for the small CNN.
+    # Checkpoint selection criterion is the same as the one used for the small CNN.
 
     if val_loss < best_val_loss:
 
@@ -417,7 +415,7 @@ print("Best epoch:", best_epoch)
 print("Best validation loss:", round(best_val_loss, 4))
 print("Best model:", MODEL_PATH)
 
-# Save training history
+# Save the training history
 
 CSV_PATH = (
     RESULTS_DIR / "resnet18_training_history.csv"
@@ -441,7 +439,7 @@ with open(CSV_PATH, "w", newline="") as f:
 
 print("Training history saved:", CSV_PATH)
 
-# Plot training curves
+# Plot the training curves
 
 epochs = [row["epoch"] for row in history]
 
@@ -520,7 +518,7 @@ print("Training curves saved:", FIGURE_PATH)
 
 wandb_run.log({"training/curves": wandb.Image(str(FIGURE_PATH))})
 
-# Final summary
+# Below is the final summary of the outputs
 
 best_row = history[best_epoch - 1]
 

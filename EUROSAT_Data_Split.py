@@ -1,5 +1,5 @@
 # ESS 5420 - Deep Learning for Earth and Space
-# Project: EuroSAT Land-Cover Classification
+# Project: EuroSAT Land Cover Classification
 # Dataset Preparation and Preprocessing
 # Weights & Biases Integration
 
@@ -16,7 +16,7 @@ from torch.utils.data import DataLoader, Subset
 
 import matplotlib.pyplot as plt
 
-# Configure GPU
+# Configure the GPU
 
 if torch.backends.mps.is_available():
     device = torch.device("mps")
@@ -28,7 +28,7 @@ else:
 print("PyTorch version:", torch.__version__)
 print("Using device:", device)
 
-# Dataset paths
+# The paths of the dataset
 
 PROJECT_DIR = Path(
     "/Users/zarrintasneem/Documents/ESS5480_Project"
@@ -46,10 +46,9 @@ if not DATA_DIR.is_dir():
         f"EuroSAT directory not found: {DATA_DIR}"
     )
 
-# Preprocessing
-
+# Preprocessing Steps
 # Preserve the original 64 x 64 RGB images.
-# Normalize using ImageNet channel statistics.
+# Normalize using the ImageNet channel statistics.
 
 NORMALIZATION_MEAN = [0.485, 0.456, 0.406]
 NORMALIZATION_STD = [0.229, 0.224, 0.225]
@@ -63,7 +62,7 @@ transform = transforms.Compose([
     )
 ])
 
-# Load EuroSAT RGB dataset
+# Load the EuroSAT RGB dataset
 
 dataset = datasets.ImageFolder(
     root=DATA_DIR,
@@ -90,7 +89,7 @@ assert len(dataset.classes) == 10, (
     "Expected 10 land-cover classes."
 )
 
-# Check for duplicated filenames across the folders.
+# We need to check for duplicated filenames across the folders as a precaution.
 
 filenames = [
     Path(path).name
@@ -103,7 +102,7 @@ assert len(filenames) == len(set(filenames)), (
 
 print("Dataset integrity checks passed.")
 
-# Download TorchGeo files that have the predefined split
+# Download the TorchGeo files that have the split that was predefined by Helber et al.
 
 BASE_URL = (
     "https://huggingface.co/datasets/torchgeo/eurosat/"
@@ -151,7 +150,7 @@ test_files = read_split_filenames(
     SPLIT_DIR / "eurosat-test.txt"
 )
 
-# Check that split files do not overlap.
+# We need to check that the split files do not overlap.
 
 assert train_files.isdisjoint(val_files)
 assert train_files.isdisjoint(test_files)
@@ -159,7 +158,7 @@ assert val_files.isdisjoint(test_files)
 
 print("No duplicate filenames across splits.")
 
-# Match the images to splits
+# Match the images to the splits
 
 image_lookup = {
     Path(path).name: index
@@ -204,7 +203,7 @@ train_indices = get_indices(train_files)
 val_indices = get_indices(val_files)
 test_indices = get_indices(test_files)
 
-# Verify train/validation/test partitions
+# Verify train, dev, and test partitions
 
 print("\n=== Dataset Partitions ===")
 
@@ -225,7 +224,7 @@ assert (
 print("All 27,000 images assigned exactly once.")
 print("No overlapping images between partitions.")
 
-# Create PyTorch datasets
+# Create the PyTorch datasets
 
 train_dataset = Subset(
     dataset,
@@ -242,7 +241,7 @@ test_dataset = Subset(
     test_indices
 )
 
-# Create DataLoaders
+# Create the DataLoaders
 
 BATCH_SIZE = 32
 
@@ -272,7 +271,7 @@ print("Training batches:", len(train_loader))
 print("Validation batches:", len(val_loader))
 print("Testing batches:", len(test_loader))
 
-# Test one batch on GPU
+# Test one batch on the GPU
 
 images, labels = next(iter(train_loader))
 
@@ -285,7 +284,7 @@ print("Images shape:", images.shape)
 print("Labels shape:", labels.shape)
 print("Images device:", images.device)
 
-# Visualize original EuroSAT images
+# Visualize the original EuroSAT images
 
 raw_dataset = datasets.ImageFolder(
     root=DATA_DIR,
@@ -318,7 +317,7 @@ fig.savefig(
 
 print("Sample image saved:", FIGURE_PATH)
 
-# Initialize Weights & Biases
+# Initialize the Weights & Biases
 
 print("\n=== Initializing Weights & Biases ===")
 
@@ -351,11 +350,11 @@ run = wandb.init(
     }
 )
 
-# Log information about datasets to W&B
+# Log the information about the datasets to W&B
 
 print("\nLogging dataset information...")
 
-# Record verified dataset statistics.
+# Record the verified dataset statistics.
 
 run.summary["total_images"] = len(dataset)
 run.summary["num_classes"] = len(dataset.classes)
@@ -374,7 +373,7 @@ run.summary["geographic_independence_verified"] = False
 
 run.summary["device"] = str(device)
 
-# Log class distribution to W&B
+# Log the class distributions to W&B
 
 class_table = wandb.Table(
     columns=["Land-Cover Class", "Number of Images"]
@@ -391,7 +390,7 @@ run.log({
     "dataset/class_distribution": class_table
 })
 
-# Log split distribution to W&B
+# Log the split distributions to W&B
 
 split_table = wandb.Table(
     columns=["Dataset Partition", "Number of Images"]
@@ -416,7 +415,7 @@ run.log({
     "dataset/split_distribution": split_table
 })
 
-# Log sample images to W&B
+# Log the sample images to W&B
 
 run.log({
     "dataset/sample_images": wandb.Image(
@@ -439,7 +438,7 @@ run.finish()
 
 plt.show()
 
-# Preprocessing completed
+# Once preprocessing is completed, it will print the following messages
 
 print("\nEuroSAT preprocessing completed successfully!")
 print("Dataset ready for CNN and ResNet-18 training.")

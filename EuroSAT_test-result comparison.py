@@ -1,25 +1,21 @@
-"""EuroSAT final test-result comparison.
+# EuroSAT final test comparison of the results
+# Compares the saved Small CNN and ResNet-18 classification metrics.
+# Inputs:
+    # small_cnn_class_metrics.csv
+    # resnet18_class_metrics.csv
+    # confusion_pair_counts.csv
 
-Compares saved Small CNN and ResNet-18 classification metrics.
-No training or model inference is performed.
-
-Inputs:
-    small_cnn_class_metrics.csv
-    resnet18_class_metrics.csv
-    confusion_pair_counts.csv
-
-Outputs:
-    final_test_model_comparison.csv
-    classwise_test_comparison.csv
-    largest_f1_improvements.csv
-    lowest_resnet18_f1_classes.csv
-    top_confusion_pairs.csv
-    classwise_f1_comparison.png
-    classwise_f1_improvement.png
-    classwise_precision_recall_comparison.png
-    top_confusion_pairs.png
-    test_results_summary.txt
-"""
+# Outputs:
+    # final_test_model_comparison.csv
+    # classwise_test_comparison.csv
+    # largest_f1_improvements.csv
+    # lowest_resnet18_f1_classes.csv
+    # top_confusion_pairs.csv
+    # classwise_f1_comparison.png
+    # classwise_f1_improvement.png
+    # classwise_precision_recall_comparison.png
+    # top_confusion_pairs.png
+    # test_results_summary.txt
 
 from pathlib import Path
 import time
@@ -31,7 +27,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-# CONFIGURATION
+# Project Configurations
 
 PROJECT_DIR = Path(
     "/Users/zarrintasneem/Documents/ESS5480_Project"
@@ -63,7 +59,7 @@ plt.rcParams.update({
 
 start_time = time.perf_counter()
 
-# VALIDATE INPUTS
+# The inputs for validation
 
 print("\n" + "=" * 75)
 print("EUROSAT FINAL TEST COMPARISON")
@@ -78,7 +74,7 @@ for path in (SMALL_FILE, RESNET_FILE, CONFUSION_FILE):
 
 print("\nAll required input files found.")
 
-# LOAD CLASSIFICATION REPORTS
+# Load the classification reports for both of the models
 
 print("\n[1/7] Loading classification reports...")
 
@@ -106,7 +102,6 @@ for name, df in (("Small CNN", small), ("ResNet-18", resnet)):
         raise ValueError(
             f"{name} report contains duplicate row labels."
         )
-
 
 summary_labels = {
     "accuracy",
@@ -161,10 +156,8 @@ test_size = int(small_support.sum())
 print(f"Number of classes: {len(class_names)}")
 print(f"Test samples: {test_size}")
 
-# COMPARE OVERALL MODEL PERFORMANCE
-
+# Compare the overall model performance
 print("\n[2/7] Comparing overall test performance...")
-
 
 def metric_value(df, row, column):
     if row not in df.index:
@@ -172,10 +165,9 @@ def metric_value(df, row, column):
 
     return float(df.loc[row, column])
 
-
+# Get the accuracy value from the classification report
 def accuracy_value(df):
     return metric_value(df, "accuracy", "f1-score")
-
 
 metrics = [
     (
@@ -248,7 +240,7 @@ print(
     ].round(2).to_string(index=False)
 )
 
-# CLASSWISE PRECISION, RECALL, AND F1
+# Classwise, Precision, Recall, and F1 Comparison
 
 print("\n[3/7] Comparing all 10 land-cover classes...")
 
@@ -303,7 +295,7 @@ display["ResNet18_F1"] *= 100
 
 print(display.round(2).to_string(index=False))
 
-# IDENTIFY IMPROVEMENTS AND WEAK CLASSES
+# Identify improvements and weak classes
 
 print("\n[4/7] Identifying key findings...")
 
@@ -344,7 +336,7 @@ for _, row in lowest_resnet.iterrows():
         f"Recall = {row['ResNet18_Recall']:.4f}"
     )
     
-# ANALYZE CONFUSION PAIRS
+# Analyze confusion pairs: Examine the top misclassifications for each model
 
 print("\n[5/7] Analyzing classification confusion pairs...")
 
@@ -397,8 +389,7 @@ for model_name in ("Small CNN", "ResNet-18"):
             f"{int(row['count'])} images"
         )
 
-# GENERATE FIGURES
-
+# Generate comparison figures
 print("\n[6/7] Generating comparison figures...")
 
 # Figure 1: Classwise F1 comparison
@@ -440,7 +431,7 @@ fig.savefig(
 plt.close(fig)
 
 
-# F1 difference in percentage points
+# F1 difference in percent
 ordered = comparison.sort_values("F1_Difference_pp")
 
 colors = [
@@ -467,8 +458,7 @@ fig.savefig(
 )
 plt.close(fig)
 
-
-# Precision and recall comparisons
+# Comparisons of precision and recall
 ordered = comparison.sort_values("Class")
 
 x = np.arange(len(ordered))
@@ -511,8 +501,7 @@ fig.savefig(
 )
 plt.close(fig)
 
-
-# Top five confusion pairs per model
+# There are five confusion pairs per model
 fig, axes = plt.subplots(
     1,
     2,
@@ -550,7 +539,7 @@ for ax, model_name in zip(
     ax.set_title(model_name)
     ax.set_xlabel("Misclassified images")
 
-fig.suptitle("Most Frequent EuroSAT Confusion Pairs")
+fig.suptitle("The most frequent EuroSAT confusion pairs")
 fig.tight_layout()
 
 fig.savefig(
@@ -559,7 +548,7 @@ fig.savefig(
 )
 plt.close(fig)
 
-# RESEARCH SUMMARY
+# Produces the summary of the results
 
 print("\n[7/7] Writing research summary...")
 
@@ -575,13 +564,13 @@ worst_class = comparison.loc[
 ]
 
 summary_lines = [
-    "EUROSAT FINAL TEST COMPARISON",
+    "EuroSAT Final Test Comparison",
     "=" * 65,
     "",
     f"Test set size: {test_size}",
     f"Number of classes: {len(class_names)}",
     "",
-    "OVERALL RESULTS",
+    "Overall Results",
     f"Small CNN accuracy: {small_acc:.4%}",
     f"ResNet-18 accuracy: {resnet_acc:.4%}",
     (
@@ -589,24 +578,22 @@ summary_lines = [
         f"{(resnet_acc - small_acc) * 100:+.2f} percentage points"
     ),
     "",
-    "LARGEST CLASSWISE F1 IMPROVEMENT",
+    "Largest Classwise F1 Improvement",
     f"Class: {best_gain['Class']}",
     (
         "F1 change: "
         f"{best_gain['F1_Difference_pp']:+.2f} percentage points"
     ),
     "",
-    "LOWEST RESNET-18 CLASSWISE F1",
+    "Lowest RESNET-18 Classwise F1",
     f"Class: {worst_class['Class']}",
     f"ResNet-18 F1: {worst_class['ResNet18_F1']:.4f}",
     "",
-    "INTERPRETATION NOTES",
-    "- Scores are calculated on the existing held-out test split.",
+    "Interpretation Notes",
+    "- Scores are calculated on the heldout test split that already exists.",
     "- Positive differences favour ResNet-18.",
     "- Confusion counts are directional (true class to predicted class).",
     "- The comparison combines architecture and pretraining effects.",
-    "- Observed performance differences do not establish causality.",
-    "- A single test split does not establish statistical significance.",
 ]
 
 summary_text = "\n".join(summary_lines)
@@ -621,7 +608,7 @@ print("\n" + summary_text)
 elapsed = time.perf_counter() - start_time
 
 print("\n" + "=" * 75)
-print("COMPARISON COMPLETED")
+print("Comparison Completed")
 print("=" * 75)
 
 print(f"Runtime: {elapsed:.2f} seconds")

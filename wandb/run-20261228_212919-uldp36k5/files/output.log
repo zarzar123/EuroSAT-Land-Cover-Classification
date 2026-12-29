@@ -1,0 +1,38 @@
+
+=== ResNet-18 Training Started ===
+Epoch 01/20 | Train Loss: 0.3557 | Train Acc: 0.8890 | Val Loss: 0.1433 | Val Acc: 0.9493
+Epoch 02/20 | Train Loss: 0.1271 | Train Acc: 0.9569 | Val Loss: 0.1717 | Val Acc: 0.9454
+Epoch 03/20 | Train Loss: 0.0865 | Train Acc: 0.9718 | Val Loss: 0.1433 | Val Acc: 0.9563
+Epoch 04/20 | Train Loss: 0.0565 | Train Acc: 0.9804 | Val Loss: 0.1409 | Val Acc: 0.9581
+Epoch 05/20 | Train Loss: 0.0531 | Train Acc: 0.9830 | Val Loss: 0.1280 | Val Acc: 0.9620
+Epoch 06/20 | Train Loss: 0.0434 | Train Acc: 0.9862 | Val Loss: 0.1392 | Val Acc: 0.9633
+Epoch 07/20 | Train Loss: 0.0372 | Train Acc: 0.9881 | Val Loss: 0.1328 | Val Acc: 0.9600
+Epoch 08/20 | Train Loss: 0.0292 | Train Acc: 0.9919 | Val Loss: 0.1231 | Val Acc: 0.9648
+Epoch 09/20 | Train Loss: 0.0440 | Train Acc: 0.9857 | Val Loss: 0.1583 | Val Acc: 0.9561
+Epoch 10/20 | Train Loss: 0.0340 | Train Acc: 0.9891 | Val Loss: 0.1515 | Val Acc: 0.9552
+Epoch 11/20 | Train Loss: 0.0216 | Train Acc: 0.9927 | Val Loss: 0.1482 | Val Acc: 0.9626
+Epoch 12/20 | Train Loss: 0.0283 | Train Acc: 0.9920 | Val Loss: 0.1483 | Val Acc: 0.9596
+Epoch 13/20 | Train Loss: 0.0276 | Train Acc: 0.9910 | Val Loss: 0.1517 | Val Acc: 0.9587
+Epoch 14/20 | Train Loss: 0.0271 | Train Acc: 0.9914 | Val Loss: 0.1422 | Val Acc: 0.9613
+Epoch 15/20 | Train Loss: 0.0281 | Train Acc: 0.9910 | Val Loss: 0.1265 | Val Acc: 0.9648
+Epoch 16/20 | Train Loss: 0.0212 | Train Acc: 0.9935 | Val Loss: 0.1768 | Val Acc: 0.9570
+Epoch 17/20 | Train Loss: 0.0160 | Train Acc: 0.9947 | Val Loss: 0.1485 | Val Acc: 0.9617
+Epoch 18/20 | Train Loss: 0.0198 | Train Acc: 0.9944 | Val Loss: 0.1644 | Val Acc: 0.9598
+Epoch 19/20 | Train Loss: 0.0210 | Train Acc: 0.9941 | Val Loss: 0.1496 | Val Acc: 0.9585
+Epoch 20/20 | Train Loss: 0.0205 | Train Acc: 0.9927 | Val Loss: 0.1464 | Val Acc: 0.9635
+
+=== Training Completed ===
+Best epoch: 8
+Best validation loss: 0.1231
+Best model: /Users/zarrintasneem/Documents/ESS5480_Project/models/resnet18_best.pth
+Training history saved: /Users/zarrintasneem/Documents/ESS5480_Project/results/resnet18_training_history.csv
+Training curves saved: /Users/zarrintasneem/Documents/ESS5480_Project/results/resnet18_training_curves.png
+
+=== ResNet-18 Summary ===
+Best epoch: 8
+Best validation loss: 0.1231
+Validation accuracy at best epoch: 0.9648
+Model saved: /Users/zarrintasneem/Documents/ESS5480_Project/models/resnet18_best.pth
+
+ResNet-18 fine-tuning completed successfully.
+W&B run URL: https://forge.coreweave.com/wandb/zarrin-tasneem-york-university/EuroSAT-CNN-Classification/runs/uldp36k5

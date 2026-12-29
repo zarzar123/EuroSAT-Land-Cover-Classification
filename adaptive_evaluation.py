@@ -1,11 +1,8 @@
-"""
-EuroSAT RGB: confidence-guided Small CNN / ResNet-18 evaluation.
-
-Standalone executable. Uses existing trained checkpoints and unchanged
-TorchGeo validation/test splits. The exact Small CNN architecture is read
-from your original training script WITHOUT running its training loop.
-Run: python adaptive_evaluation.py --help
-"""
+#EuroSAT RGB: confidence guided Small CNN / ResNet-18 evaluation.
+# Uses existing trained checkpoints and unchanged
+# TorchGeo validation/test splits. 
+# The exact Small CNN architecture is read from the training script without running its training loop.
+# Run: python adaptive_evaluation.py --help
 
 from pathlib import Path
 import time
@@ -40,7 +37,7 @@ def metrics(labels, predictions):
 
 
 def expected_calibration_error(labels, predictions, confidences, n_bins=15):
-    """Top-label ECE; lower values indicate better confidence calibration."""
+    """Top label ECE. Lower values indicate better confidence calibration."""
     correct = (labels == predictions).astype(float)
     indices = np.minimum((confidences * n_bins).astype(int), n_bins - 1)
     ece = 0.0
@@ -52,7 +49,7 @@ def expected_calibration_error(labels, predictions, confidences, n_bins=15):
 
 
 def predict_batch(method, small, resnet, images, threshold):
-    """Returns predictions, confidence, and a mask of ResNet-routed images."""
+    """Returns predictions, confidence and a mask of ResNet routed images."""
     n = images.shape[0]
     used_resnet = torch.zeros(n, dtype=torch.bool, device=images.device)
 
@@ -73,8 +70,6 @@ def predict_batch(method, small, resnet, images, threshold):
         probs = torch.softmax(small(images), dim=1)
         confidence = probs.max(dim=1).values
         used_resnet = confidence < threshold
-
-        # Crucially, do NOT evaluate ResNet on confident CNN images.
         if used_resnet.any().item():
             probs[used_resnet] = torch.softmax(
                 resnet(images[used_resnet]), dim=1
@@ -111,7 +106,6 @@ def get_validation_predictions(small, resnet, val_loader, device):
 
 def select_threshold(labels, cnn_pred, rn_pred, confidences,
                      accuracy_tolerance=0.01):
-    """Tune on validation only; minimize ResNet usage within accuracy budget."""
     rn_acc = accuracy_score(labels, rn_pred)
     # 0 = CNN-only; >1 = route every image to ResNet (fallback).
     thresholds = np.r_[0.0, np.round(np.arange(0.50, 1.00, 0.05), 2),
@@ -140,11 +134,9 @@ def select_threshold(labels, cnn_pred, rn_pred, confidences,
 
 def evaluate_method(method, small, resnet, loader, device, threshold,
                     repeat, warmup_batches=2):
-    """End-to-end time: loader, CPU/device transfer, inference and output copies."""
     labels_all, predictions_all, confidence_all, routing_all = [], [], [], []
 
     with torch.inference_mode():
-        # Warm up each actual prediction path before its measured pass.
         for i, (images, _) in enumerate(loader):
             if i >= warmup_batches:
                 break
@@ -186,7 +178,6 @@ def evaluate_method(method, small, resnet, loader, device, threshold,
 def plot_results(validation, threshold, summary, first_results, class_names,
                  output_dir):
     fig, ax = plt.subplots(figsize=(9, 5))
-    # Exclude sentinel threshold above 1 from plot; it is retained in CSV.
     v = validation[validation["Threshold"] <= 1]
     ax.plot(v["Threshold"], v["Accuracy"] * 100, "o-", label="Accuracy")
     ax.plot(v["Threshold"], v["Macro_F1"] * 100, "s-", label="Macro F1")
@@ -194,7 +185,7 @@ def plot_results(validation, threshold, summary, first_results, class_names,
     ax.axvline(min(threshold, 1), color="black", linestyle="--",
                label=f"Selected threshold ({threshold:.4f})")
     ax.set(xlabel="Confidence threshold", ylabel="Percentage (%)",
-           title="EuroSAT: validation threshold sensitivity")
+           title="EuroSat: validation threshold sensitivity")
     ax.legend()
     ax.grid(alpha=0.25)
     fig.tight_layout()
@@ -231,23 +222,24 @@ def run_experiment(small, resnet, val_loader, test_loader, device, class_names,
                    output_dir="results/adaptive_evaluation", repeats=3,
                    accuracy_tolerance=0.01):
     """
-    Evaluate frozen trained models. Set repeats=1 for a trial run.
-    Use deterministic, unshuffled, non-dropping validation and test loaders.
-    Accuracy tolerance is an absolute fraction: 0.01 = one percentage point.
+    Evaluate the frozen trained models. 
+    Set repeats=1 for a trial run.
+    Use the deterministic, unshuffled, nondropping validation and test loaders.
+    Accuracy tolerance is an absolute fraction: 0.01 = one percent point.
     """
     if repeats < 1:
         raise ValueError("repeats must be at least 1.")
     if not 0 <= accuracy_tolerance <= 1:
-        raise ValueError("accuracy_tolerance must be between 0 and 1.")
+        raise ValueError("accuracy tolerance must be between 0 and 1.")
     if len(class_names) != 10:
         raise ValueError("Expected EuroSAT's ten class names in dataset index order.")
     if val_loader is test_loader:
         raise ValueError("Validation and test loaders must be distinct.")
     for name, loader in (("validation", val_loader), ("test", test_loader)):
         if getattr(loader, "drop_last", False):
-            raise ValueError(f"{name} loader must not drop the final batch.")
+            raise ValueError(f"{name} loader should not drop the final batch.")
         if not isinstance(loader.sampler, torch.utils.data.SequentialSampler):
-            raise ValueError(f"{name} loader must use sequential sampling (shuffle=False).")
+            raise ValueError(f"{name} loader should use the sequential sampling (shuffle=False).")
 
     device = torch.device(device)
     output_dir = Path(output_dir)
@@ -263,7 +255,7 @@ def run_experiment(small, resnet, val_loader, test_loader, device, class_names,
         small, resnet, val_loader, device
     )
     if len(val_y) != len(val_loader.dataset):
-        raise ValueError("Validation loader did not cover every sample.")
+        raise ValueError("The validation loader did not cover every sample.")
     threshold, validation, rn_val_accuracy = select_threshold(
         val_y, val_cnn, val_rn, val_conf, accuracy_tolerance
     )
@@ -273,15 +265,15 @@ def run_experiment(small, resnet, val_loader, test_loader, device, class_names,
     print(f"ResNet validation accuracy: {rn_val_accuracy:.4f}")
     print(f"Locked threshold: {threshold:.6f}", flush=True)
     if threshold > 1:
-        print("No selective routing threshold met the accuracy target; all images are routed.", flush=True)
+        print("No selective routing threshold met the accuracy target. All images are routed.", flush=True)
     pd.DataFrame([{"Selected_Threshold": threshold,
                    "Accuracy_Tolerance": accuracy_tolerance,
                    "ResNet_Validation_Accuracy": rn_val_accuracy}]).to_csv(
         output_dir / "selected_threshold.csv", index=False
     )
 
-    # 2. Final evaluation with fixed threshold: actual conditional execution.
-    # Rotate evaluation order across timed passes to reduce order bias.
+    # 2. Final evaluation with the fixed threshold: the actual conditional execution.
+    # Rotate the evaluation order across the timed passes to decrease the order bias.
     first_results, timing_rows = {}, []
     print("\n=== Independent test evaluation ===", flush=True)
     for repeat in range(repeats):
@@ -296,7 +288,7 @@ def run_experiment(small, resnet, val_loader, test_loader, device, class_names,
                 first_results[method] = r
             else:
                 if not np.array_equal(first_results[method]["labels"], r["labels"]):
-                    raise ValueError("Test ordering changed across repeats.")
+                    raise ValueError("Test ordering changed across the repeats.")
             timing_rows.append({
                 "Model": method,
                 "Repeat": repeat + 1,
@@ -337,7 +329,7 @@ def run_experiment(small, resnet, val_loader, test_loader, device, class_names,
     summary["Speedup_vs_ResNet"] = baseline_time / summary["Median_seconds"]
     summary.to_csv(output_dir / "test_model_comparison.csv", index=False)
 
-    # 3. Investigate which land-cover classes require ResNet most frequently.
+    # 3. Investigate which land cover classes need ResNet.
     adaptive = first_results["Adaptive"]
     per_class = []
     for index, name in enumerate(class_names):
@@ -360,7 +352,7 @@ def run_experiment(small, resnet, val_loader, test_loader, device, class_names,
     routing_table = pd.DataFrame(per_class)
     routing_table.to_csv(output_dir / "class_specific_routing.csv", index=False)
 
-    # Per-image outputs for paired error analysis.
+    # The per image outputs for the paired error analysis.
     predictions = pd.DataFrame({"True_Label": reference_labels})
     for method in METHODS:
         predictions[f"{method}_Prediction"] = first_results[method]["predictions"]
@@ -377,11 +369,7 @@ def run_experiment(small, resnet, val_loader, test_loader, device, class_names,
     print(f"\nResults saved to: {output_dir.resolve()}", flush=True)
     return summary, validation, routing_table
 
-
-
-# ============================================================
-# STANDALONE DATA AND CHECKPOINT LOADING
-# ============================================================
+# Standalone data and checkpoint loading
 
 import argparse
 import ast
@@ -428,13 +416,13 @@ def make_data_loaders(root, batch_size):
     dataset = datasets.ImageFolder(root / "EuroSAT_RGB", transform=transform)
     if len(dataset) != 27000 or len(dataset.classes) != 10:
         raise ValueError(
-            f"Expected 27,000 EuroSAT RGB images and 10 classes; "
+            f"Expected 27,000 EuroSAT RGB images and 10 classes."
             f"found {len(dataset)} images and {len(dataset.classes)} classes."
         )
 
     image_lookup = {Path(path).name: i for i, (path, _) in enumerate(dataset.samples)}
     if len(image_lookup) != len(dataset):
-        raise ValueError("Dataset contains duplicate image filenames.")
+        raise ValueError("Dataset contains the duplicate image filenames.")
 
     def read_split(name):
         path = root / "splits" / f"eurosat-{name}.txt"
@@ -452,7 +440,7 @@ def make_data_loaders(root, batch_size):
     if train & val or train & test or val & test:
         raise ValueError("The splits overlap.")
     if train | val | test != set(image_lookup):
-        raise ValueError("The split filenames do not exactly match the dataset.")
+        raise ValueError("The split filenames do not match the dataset.")
 
     def loader(names):
         indices = sorted(image_lookup[name] for name in names)
@@ -461,13 +449,13 @@ def make_data_loaders(root, batch_size):
             shuffle=False, num_workers=0, drop_last=False
         )
 
-    print("Verified original EuroSAT 60/20/20 partitions.")
+    print("Verified the original EuroSAT 60/20/20 partitions.")
     print("Classes (checkpoint index order):", dataset.classes)
     return dataset, loader(val), loader(test)
 
 
 def read_state_dict(checkpoint):
-    # Only load tensor weights; never unpickle an arbitrary full model object.
+    # Only load the tensor weights.
     raw = torch.load(checkpoint, map_location="cpu", weights_only=True)
     if not isinstance(raw, Mapping):
         raise TypeError(f"{checkpoint}: expected a saved model.state_dict().")
@@ -490,7 +478,7 @@ def resolve_cnn_source(root, requested):
             raise FileNotFoundError(f"Small CNN source not found: {path}")
         return path
 
-    # This filename is from the earlier EuroSAT Small CNN training workflow.
+    # The filename is from the previous EuroSAT Small CNN training workflow.
     locations = [Path.cwd(), root, root / "scripts",
                  Path(__file__).resolve().parent]
     candidates = list(dict.fromkeys(
@@ -501,8 +489,7 @@ def resolve_cnn_source(root, requested):
     if len(candidates) == 1:
         return candidates[0]
 
-    # Look for local architecture sources, but do not silently select an
-    # alternative architecture if its provenance has not been confirmed.
+    # Look for the local architecture sources
     local_py = sorted(set(
         str(p.resolve()) for folder in locations if folder.is_dir()
         for p in folder.glob("*.py")
@@ -512,16 +499,15 @@ def resolve_cnn_source(root, requested):
     listing = "\n".join(f"  {name}" for name in local_py) or "  (none found)"
     raise FileNotFoundError(
         "Cannot uniquely locate the original Small CNN training script.\n"
-        "Use --cnn-source with the Python file that trained your checkpoint.\n"
+        "Use --cnn-source with the Python file that trained the checkpoint.\n"
         f"Possible local files:\n{listing}"
     )
 
 
 def extract_model_classes(source):
     """
-    Extract class definitions and literal constants from the original Python
-    source. Do not import or run the entire training script (it may train
-    immediately at import time). Use only a trusted local source file.
+    Extract the class definitions and literal constants from the original Python
+    source.
     """
     import torch.nn as nn
     import torch.nn.functional as F
@@ -536,7 +522,7 @@ def extract_model_classes(source):
         "List": typing.List, "Dict": typing.Dict,
     }
 
-    # Import only model-related PyTorch, torchvision, typing and math imports.
+    # Import only the model related PyTorch, torchvision, typing and math imports.
     allowed = {"torch", "torchvision", "typing", "math", "numpy", "collections"}
     for node in tree.body:
         if isinstance(node, ast.Import):
@@ -549,8 +535,6 @@ def extract_model_classes(source):
             if node.level == 0 and (node.module or "").split(".")[0] in allowed:
                 exec(compile(ast.Module(body=[node], type_ignores=[]),
                              str(source), "exec"), namespace)
-
-    # Capture literal architecture hyperparameters without running setup code.
     for node in tree.body:
         if isinstance(node, ast.Assign):
             try:
@@ -567,7 +551,6 @@ def extract_model_classes(source):
                 except (ValueError, TypeError):
                     pass
 
-    # Definitions only: do not run any top-level training/data loading.
     defs = [node for node in tree.body
             if isinstance(node, (ast.ClassDef, ast.FunctionDef))]
     if not defs:
@@ -584,8 +567,8 @@ def extract_model_classes(source):
 
     if not classes:
         raise ValueError(
-            f"No top-level torch.nn.Module subclass found in {source}. "
-            "Provide the source containing the original Small CNN class."
+            f"No top level torch.nn.Module subclass found in {source}. "
+            "Provide the source, which contains the original Small CNN class."
         )
     return classes
 
@@ -634,13 +617,13 @@ def load_small_cnn(root, source, checkpoint_arg, class_arg, num_classes):
         for class_name, cls in classes.items():
             try:
                 candidate = instantiate_candidate(cls, num_classes)
-                # Strict loading verifies all parameter names and dimensions.
+                # The strict loading verifies all of the parameter names and dimensions.
                 candidate.load_state_dict(state, strict=True)
                 candidate.eval()
                 with torch.inference_mode():
                     output = candidate(torch.zeros(2, 3, 64, 64))
                 if not torch.is_tensor(output) or tuple(output.shape) != (2, num_classes):
-                    raise ValueError(f"Expected logits with shape (2, {num_classes}).")
+                    raise ValueError(f"Expected raw output scores with the shape (2, {num_classes}).")
                 matches.append((class_name, checkpoint, candidate))
             except Exception as error:
                 errors.append(f"{class_name} / {checkpoint.name}: {error}")
@@ -648,17 +631,15 @@ def load_small_cnn(root, source, checkpoint_arg, class_arg, num_classes):
     if not matches:
         details = "\n".join(f"  {error}" for error in errors[:12])
         raise RuntimeError(
-            "None of the original model classes could strictly load a checkpoint.\n"
+            "None of the original model classes could load a checkpoint.\n"
             f"{details}\n"
-            "Use --cnn-source, --cnn-class and --cnn-checkpoint to identify "
-            "the original trained Small CNN. Do not modify the architecture."
+            "Use --cnn-source, --cnn-class and --cnn-checkpoint to identify the original trained Small CNN."
         )
     if len(matches) != 1:
         details = "\n".join(f"  {name}: {path}" for name, path, _ in matches)
         raise RuntimeError(
             f"Multiple compatible checkpoints/classes:\n{details}\n"
-            "Specify --cnn-checkpoint and, if needed, --cnn-class to identify "
-            "the exact best-validation-loss checkpoint used previously."
+            "Specify --cnn-checkpoint and, if needed, --cnn-class to identify the exact best validation loss checkpoint, which was previously used"
         )
     class_name, checkpoint, cnn = matches[0]
     print(f"Small CNN source: {source}")
@@ -674,7 +655,7 @@ def load_resnet(root, requested, num_classes):
 
     path = (Path(requested).expanduser().resolve() if requested
             else root / "models" / "resnet18_best.pth")
-    # No ImageNet download: the existing checkpoint contains all weights.
+    # The existing checkpoint contains all of the weights.
     model = models.resnet18(weights=None)
     model.fc = nn.Linear(model.fc.in_features, num_classes)
     model.load_state_dict(read_state_dict(path), strict=True)
@@ -685,12 +666,12 @@ def load_resnet(root, requested, num_classes):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Standalone confidence-guided EuroSAT model evaluation."
+        description="Standalone confidence guided EuroSAT model evaluation."
     )
     parser.add_argument("--project-dir", help="Directory with EuroSAT_RGB, splits, models")
     parser.add_argument("--cnn-source", help="Original Small CNN training/evaluation Python file")
     parser.add_argument("--cnn-checkpoint", help="Exact Small CNN best checkpoint (.pth/.pt)")
-    parser.add_argument("--cnn-class", help="Exact original Small CNN class name if ambiguous")
+    parser.add_argument("--cnn-class", help="Exact original Small CNN class name")
     parser.add_argument("--resnet-checkpoint", help="Override models/resnet18_best.pth")
     parser.add_argument("--output-dir", help="Results directory (default: project/results/adaptive_evaluation)")
     parser.add_argument("--batch-size", type=int, default=32)
