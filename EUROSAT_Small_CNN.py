@@ -7,6 +7,7 @@
 import argparse
 import csv
 import json
+import hashlib
 import random
 import time
 from pathlib import Path
@@ -22,27 +23,25 @@ PROJECT_DIR = Path.home() / "Documents" / "ESS5480_Project"
 
 
 class SmallCNN(nn.Module):
-    # The proposed compact CNN for 64 x 64 RGB EuroSAT images.
+    # Benchmark CNN for 64 x 64 RGB EuroSAT images.
 
     def __init__(self, num_classes=10):
         super().__init__()
         self.features = nn.Sequential(
             nn.Conv2d(3, 32, kernel_size=3, padding=1),
-            nn.ReLU(inplace=True),
+            nn.ReLU(),
             nn.MaxPool2d(2),
             nn.Conv2d(32, 64, kernel_size=3, padding=1),
-            nn.ReLU(inplace=True),
+            nn.ReLU(),
             nn.MaxPool2d(2),
             nn.Conv2d(64, 128, kernel_size=3, padding=1),
-            nn.ReLU(inplace=True),
+            nn.ReLU(),
             nn.MaxPool2d(2),
-            nn.AdaptiveAvgPool2d((4, 4)),
         )
         self.classifier = nn.Sequential(
             nn.Flatten(),
-            nn.Linear(128 * 4 * 4, 128),
-            nn.ReLU(inplace=True),
-            nn.Dropout(0.3),
+            nn.Linear(128 * 8 * 8, 128),
+            nn.ReLU(),
             nn.Linear(128, num_classes),
         )
 
@@ -54,9 +53,15 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-root", type=Path, default=PROJECT_DIR / "EuroSAT_RGB")
     parser.add_argument("--splits-dir", type=Path, default=None)
-    parser.add_argument("--output-dir", type=Path, default=PROJECT_DIR / "results" / "small_cnn")
+    parser.add_argument("--output-dir", type=Path, default=None,
+                        help="Default: <data-root parent>/results/small_cnn_benchmark_retrained "
+                             "(train) or small_cnn_benchmark_restored (restore).")
     parser.add_argument("--mode", choices=("train", "restore"), default="train")
-    parser.add_argument("--checkpoint", type=Path, default=None)
+    parser.add_argument("--checkpoint", type=Path, default=None,
+                        help="Default: <data-root parent>/models/small_cnn_benchmark_retrained_best.pth")
+    parser.add_argument("--overwrite-checkpoint", action="store_true",
+                        help="Explicitly allow replacing an existing checkpoint in train mode.")
+    parser.add_argument("--device", choices=("auto", "mps", "cuda", "cpu"), default="auto")
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--lr", type=float, default=0.001)
@@ -77,7 +82,13 @@ def set_seed(seed):
         torch.backends.cudnn.benchmark = False
 
 
-def select_device():
+def select_device(requested="auto"):
+    if requested != "auto":
+        if requested == "cuda" and not torch.cuda.is_available():
+            raise RuntimeError("CUDA requested but not available.")
+        if requested == "mps" and not torch.backends.mps.is_available():
+            raise RuntimeError("MPS requested but not available.")
+        return torch.device(requested)
     if torch.cuda.is_available():
         return torch.device("cuda")
     if torch.backends.mps.is_available():
@@ -199,6 +210,8 @@ def build_datasets(data_root, splits_dir):
         class_names = train.classes
     else:
         base = datasets.ImageFolder(str(data_root), transform=transform)
+        if len(base) != 27000:
+            raise ValueError(f"Expected 27,000 EuroSAT images; found {len(base)}.")
         sibling_splits = data_root.parent / "splits"
         split_directory = splits_dir or (sibling_splits if sibling_splits.is_dir() else data_root)
         manifests = [find_manifest(split_directory, s) for s in ("train", "val", "test")]
@@ -226,6 +239,16 @@ def build_datasets(data_root, splits_dir):
             f"Unexpected split counts {observed}; expected (16200, 5400, 5400) "
             "to match the ResNet-18 experiment."
         )
+    expected_classes = [
+        "AnnualCrop", "Forest", "HerbaceousVegetation", "Highway", "Industrial",
+        "Pasture", "PermanentCrop", "Residential", "River", "SeaLake",
+    ]
+    if list(class_names) != expected_classes:
+        raise ValueError(f"Unexpected EuroSAT class order: {class_names}")
+    for name, split_dataset in zip(("train", "val", "test"), (train, val, test)):
+        image, _ = split_dataset[0]
+        if tuple(image.shape) != (3, 64, 64):
+            raise ValueError(f"{name} image has shape {tuple(image.shape)}; expected (3, 64, 64).")
     print("Class mapping:", dict(enumerate(class_names)))
     return train, val, test, class_names, path_lists
 
@@ -329,14 +352,115 @@ def setup_wandb(args, device):
         return None
     try:
         import wandb
-        run = wandb.init(project=args.wandb_project, name=f"small-cnn-seed-{args.seed}",
+        run = wandb.init(project=args.wandb_project, name=f"small-cnn-benchmark-{args.mode}-seed-{args.seed}",
                          config={"epochs": args.epochs, "batch_size": args.batch_size,
                                  "lr": args.lr, "seed": args.seed,
-                                 "device": device.type, "architecture": "proposed SmallCNN"})
+                                 "device": device.type, "architecture": "benchmark SmallCNN (8x8)",
+                                 "augmentation": False, "trainable_parameters": 1143242})
         return run
     except Exception as exc:
         print(f"WARNING: W&B unavailable: {exc}. Report disabled tracking in the declaration.")
         return None
+
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def metadata_path(checkpoint):
+    return checkpoint.with_suffix(checkpoint.suffix + ".json")
+
+
+def save_benchmark_checkpoint(model, checkpoint, metadata):
+    """Write a raw CPU state_dict for the existing local evaluation scripts."""
+    checkpoint.parent.mkdir(parents=True, exist_ok=True)
+    weights = {key: value.detach().cpu() for key, value in model.state_dict().items()}
+    temporarily = checkpoint.with_suffix(checkpoint.suffix + ".tmp")
+    torch.save(weights, temporarily)
+    temporarily.replace(checkpoint)
+
+    info = dict(metadata)
+    info["checkpoint_format"] = "raw_state_dict"
+    info["checkpoint_sha256"] = sha256_file(checkpoint)
+    sidecar = metadata_path(checkpoint)
+    sidecar_tmp = sidecar.with_suffix(sidecar.suffix + ".tmp")
+    sidecar_tmp.write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+    sidecar_tmp.replace(sidecar)
+
+
+def restore_benchmark_checkpoint(model, checkpoint, class_names, device):
+    """Accept compatible raw weights and structured checkpoints, never partial loads."""
+    if not checkpoint.is_file():
+        raise FileNotFoundError(f"Checkpoint not found: {checkpoint}")
+
+    sidecar = metadata_path(checkpoint)
+    if sidecar.is_file():
+        info = json.loads(sidecar.read_text(encoding="utf-8"))
+        if info.get("checkpoint_sha256") and info["checkpoint_sha256"] != sha256_file(checkpoint):
+            raise ValueError(f"Checkpoint checksum does not match its metadata: {checkpoint}")
+        if info.get("class_names") is not None and info["class_names"] != list(class_names):
+            raise ValueError("Checkpoint class mapping does not match the dataset.")
+
+    checkpoint_data = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    if not isinstance(checkpoint_data, dict):
+        raise TypeError("Expected a raw state_dict or a structured checkpoint dictionary.")
+    if checkpoint_data.get("class_names") is not None and checkpoint_data["class_names"] != list(class_names):
+        raise ValueError("Checkpoint class mapping does not match the dataset.")
+
+    state_dict = checkpoint_data
+    for key in ("model_state_dict", "state_dict", "model"):
+        candidate = checkpoint_data.get(key)
+        if isinstance(candidate, dict):
+            state_dict = candidate
+            break
+    if state_dict and all(key.startswith("module.") for key in state_dict):
+        state_dict = {key[7:]: value for key, value in state_dict.items()}
+    if not sidecar.is_file() and checkpoint_data.get("class_names") is None:
+        print("WARNING: Checkpoint does not contain class-order metadata. "
+              "Verify the original label mapping before interpreting results.")
+
+    try:
+        model.load_state_dict(state_dict, strict=True)
+    except RuntimeError as exc:
+        raise RuntimeError(
+            "Checkpoint is incompatible with the benchmark SmallCNN. "
+            "Expected classifier.1.weight dimensions (128, 8192), not the "
+            "(128, 2048) dimensions of the proposed 4x4 model. "
+            "Use the exact architecture and original compatible checkpoint."
+        ) from exc
+
+    model.to(device).eval()
+    with torch.inference_mode():
+        test_shape = tuple(model(torch.zeros(1, 3, 64, 64, device=device)).shape)
+    if test_shape != (1, len(class_names)):
+        raise RuntimeError(f"Unexpected model output shape: {test_shape}")
+    print(f"Strict checkpoint loading and output shape {test_shape}: PASS")
+    return model
+
+
+def save_training_curves(history, output_dir):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+    epochs = [row["epoch"] for row in history]
+    best_epoch = min(history, key=lambda row: row["val_loss"])["epoch"]
+    for ax, metric, title in zip(axes, ("loss", "accuracy"), ("Loss", "Accuracy")):
+        ax.plot(epochs, [row[f"train_{metric}"] for row in history], label="Training")
+        ax.plot(epochs, [row[f"val_{metric}"] for row in history], label="Validation")
+        ax.axvline(best_epoch, color="grey", linestyle="--", label="Best validation loss")
+        ax.set(xlabel="Epoch", ylabel=title, title=f"Small CNN: {title}")
+        ax.grid(alpha=0.3)
+        ax.legend()
+    fig.tight_layout()
+    fig.savefig(output_dir / "training_curves.png", dpi=300, bbox_inches="tight")
+    plt.close(fig)
 
 
 def main():
@@ -344,15 +468,41 @@ def main():
     if args.epochs < 1 or args.batch_size < 1 or args.lr <= 0 or args.workers < 0:
         raise ValueError("Epochs, batch size and learning rate must be positive; workers nonnegative.")
 
+    args.data_root = args.data_root.expanduser().resolve()
+    if args.splits_dir is not None:
+        args.splits_dir = args.splits_dir.expanduser().resolve()
+    project_dir = args.data_root.parent
+    checkpoint_path = (args.checkpoint or
+                       project_dir / "models" / "small_cnn_benchmark_retrained_best.pth").expanduser().resolve()
+    default_output_name = ("small_cnn_benchmark_retrained" if args.mode == "train"
+                           else "small_cnn_benchmark_restored")
+    args.output_dir = (args.output_dir or
+                       project_dir / "results" / default_output_name).expanduser().resolve()
+
+    # Do not overwrite any existing checkpoint, especially historical benchmark weights.
+    if args.mode == "train" and (
+        checkpoint_path.exists() or metadata_path(checkpoint_path).exists()
+    ) and not args.overwrite_checkpoint:
+        raise FileExistsError(
+            f"Refusing to overwrite an existing checkpoint or metadata: {checkpoint_path}. "
+            "Use a different --checkpoint path, --mode restore, or "
+            "--overwrite-checkpoint only if intentionally replacing that artifact."
+        )
+    if args.mode == "restore" and not checkpoint_path.is_file():
+        raise FileNotFoundError(f"Checkpoint not found: {checkpoint_path}")
+
     args.output_dir.mkdir(parents=True, exist_ok=True)
     set_seed(args.seed)
-    device = select_device()
+    device = select_device(args.device)
     print(f"Device: {device}")
-    run = None
+    print(f"Checkpoint: {checkpoint_path}")
+    print(f"Output directory: {args.output_dir}")
 
+    run = None
     try:
         train, val, test, class_names, paths = build_datasets(args.data_root, args.splits_dir)
         run = setup_wandb(args, device)
+
         with (args.output_dir / "dataset_splits.csv").open("w", newline="") as f:
             writer = csv.writer(f)
             writer.writerow(["split", "path"])
@@ -361,30 +511,54 @@ def main():
 
         generator = torch.Generator().manual_seed(args.seed)
         common = {"batch_size": args.batch_size, "num_workers": args.workers,
-                  "pin_memory": device.type == "cuda"}
+                  "pin_memory": device.type == "cuda", "drop_last": False}
         train_loader = DataLoader(train, shuffle=True, generator=generator, **common)
         val_loader = DataLoader(val, shuffle=False, **common)
         test_loader = DataLoader(test, shuffle=False, **common)
 
         small = SmallCNN(num_classes=len(class_names)).to(device)
+        count = sum(p.numel() for p in small.parameters() if p.requires_grad)
+        if count != 1_143_242:
+            raise RuntimeError(f"Unexpected parameter count {count:,}; expected 1,143,242.")
         print(small)
-        print(f"Trainable parameters: {sum(p.numel() for p in small.parameters() if p.requires_grad):,}")
-        checkpoint_path = args.checkpoint or (
-            PROJECT_DIR / "models" / "small_cnn_proposed_best.pth"
-            if args.output_dir == PROJECT_DIR / "results" / "small_cnn"
-            else args.output_dir / "small_cnn_proposed_best.pth"
-        )
+        print(f"Trainable parameters: {count:,}")
         criterion = nn.CrossEntropyLoss()
+
+        configuration = {
+            "model": "Benchmark SmallCNN",
+            "architecture": "32/64/128 channels, 8x8 feature map, 128-unit FC, 10 outputs",
+            "trainable_parameters": count,
+            "dataset": "EuroSAT RGB",
+            "partition_counts": {"train": len(train), "validation": len(val), "test": len(test)},
+            "normalization_mean": [0.485, 0.456, 0.406],
+            "normalization_std": [0.229, 0.224, 0.225],
+            "class_names": class_names,
+            "mode": args.mode,
+            "seed": args.seed if args.mode == "train" else None,
+            "epochs": args.epochs if args.mode == "train" else None,
+            "batch_size": args.batch_size,
+            "learning_rate": args.lr if args.mode == "train" else None,
+            "optimizer": "Adam",
+            "criterion": "CrossEntropyLoss",
+            "augmentation": False,
+            "device": device.type,
+            "pytorch_version": str(torch.__version__),
+            "checkpoint": str(checkpoint_path),
+        }
+        (args.output_dir / "experiment_configuration.json").write_text(
+            json.dumps(configuration, indent=2) + "\n", encoding="utf-8")
 
         if args.mode == "train":
             optimizer = torch.optim.Adam(small.parameters(), lr=args.lr)
             best_loss = float("inf")
+            best_epoch = None
             history = []
-            checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
 
             for epoch in range(1, args.epochs + 1):
                 train_loss, train_acc = run_epoch(small, train_loader, criterion, device, optimizer)
                 val_loss, val_acc = run_epoch(small, val_loader, criterion, device)
+                if not np.isfinite(train_loss) or not np.isfinite(val_loss):
+                    raise RuntimeError("Non-finite loss during training or validation.")
                 row = {"epoch": epoch, "train_loss": train_loss,
                        "train_accuracy": train_acc, "val_loss": val_loss,
                        "val_accuracy": val_acc}
@@ -394,35 +568,37 @@ def main():
                       f"Val loss {val_loss:.4f}, acc {val_acc:.4f}", flush=True)
                 if run is not None:
                     run.log(row)
+
+                # Only validation loss selects the checkpoint; test labels are not used.
                 if val_loss < best_loss:
                     best_loss = val_loss
-                    torch.save({"model_state_dict": small.state_dict(),
-                                "class_names": class_names, "epoch": epoch,
-                                "val_loss": val_loss, "seed": args.seed}, checkpoint_path)
-                    print(f"Saved best checkpoint: {checkpoint_path}")
+                    best_epoch = epoch
+                    save_benchmark_checkpoint(
+                        small, checkpoint_path,
+                        {**configuration, "best_epoch": best_epoch,
+                         "best_validation_loss": val_loss,
+                         "validation_accuracy_at_best_epoch": val_acc}
+                    )
+                    print(f"Saved best validation-loss checkpoint: {checkpoint_path}")
 
+            if best_epoch is None:
+                raise RuntimeError("No valid checkpoint was created.")
             with (args.output_dir / "training_history.csv").open("w", newline="") as f:
                 writer = csv.DictWriter(f, fieldnames=list(history[0]))
                 writer.writeheader()
                 writer.writerows(history)
+            save_training_curves(history, args.output_dir)
+            print(f"Best epoch: {best_epoch} | Validation loss: {best_loss:.6f}")
+            if run is not None:
+                run.summary["best_epoch"] = best_epoch
+                run.summary["best_validation_loss"] = best_loss
 
-        if not checkpoint_path.is_file():
-            raise FileNotFoundError(f"Checkpoint not found: {checkpoint_path}")
-        checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=True)
-        if "model_state_dict" in checkpoint:
-            if checkpoint.get("class_names", class_names) != class_names:
-                raise ValueError("Checkpoint class mapping does not match the dataset.")
-            state_dict = checkpoint["model_state_dict"]
-        else:
-            print("WARNING: Raw state dict has no class mapping; verify original label order.")
-            state_dict = checkpoint
-        try:
-            small.load_state_dict(state_dict, strict=True)
-        except RuntimeError as exc:
-            raise RuntimeError("Checkpoint is incompatible with the proposed SmallCNN architecture. "
-                               "Use the original model definition for historical weights.") from exc
-
+        # Test once with the selected restored checkpoint.
+        restore_benchmark_checkpoint(small, checkpoint_path, class_names, device)
         metrics = evaluate(small, test_loader, device, class_names, args.output_dir)
+        print("Timing is synchronized forward-pass + softmax time, excluding data loading, "
+              "host/device transfer, and warm-up. Use adaptive_evaluation.py for a common "
+              "repeated timing protocol across models.")
         if run is not None:
             run.log({f"test/{k}": v for k, v in metrics.items() if v is not None})
         print(f"Results saved in {args.output_dir.resolve()}")
