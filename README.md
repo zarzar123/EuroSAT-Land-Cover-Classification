@@ -19,7 +19,7 @@ EuroSAT contains 27,000 labelled Sentinel-2 image patches representing ten land-
 
 The benchmark uses the predefined TorchGeo 60/20/20 split, which is used for the original benchmark and the separate Colab reproduction.
 
-| Partition | Benchmark | Geographic source–target (paper) |
+| Partition | Benchmark | Geographic source–target (My paper) |
 | --- | ---: | ---: |
 | Training | 16,200 | 14,524 |
 | Validation | 5,400 | 3,005 |
@@ -55,7 +55,7 @@ The notebook also contains a preliminary MobileNetV3-Small initialization cell. 
 
 The original results below are reported in the paper. The Colab column is the saved output of a separate training and evaluation execution on an NVIDIA Tesla T4 GPU. The original trained checkpoints and complete experimental records are required to independently reproduce the original numerical results.
 
-| Metric | Original benchmark (paper) | Colab reproduction |
+| Metric | Original benchmark (My paper) | Colab reproduction |
 | --- | ---: | ---: |
 | Small CNN accuracy | 88.65% | 89.43% |
 | ResNet-18 accuracy | 96.98% | 96.52% |
@@ -78,7 +78,7 @@ These values are from the saved adaptive evaluation outputs (all four methods ev
 
 ### Inference timing
 
-| Configuration | Original Apple MPS experiment (paper) | Colab NVIDIA Tesla T4 |
+| Configuration | Original Apple MPS experiment (My paper) | Colab NVIDIA Tesla T4 |
 | --- | ---: | ---: |
 | Timing repetitions | 5 | 3 |
 | Standalone ResNet-18 median elapsed time | 3.271 s | 4.706 s |
